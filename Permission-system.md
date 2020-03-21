@@ -65,7 +65,17 @@ Using base 3 system is not intuitive, therefore here are the numbers:
 
 
 
+Very longish. But since we only need to know if a permission score is larger or equal than the number in the respective position, this reduces to:
 
+    0000 ->  0   
+    0001 ->  1   
+    0002 ->  2
+    0010 ->  3
+    0020 ->  6
+    0100 ->  9
+    0200 -> 18
+    1000 -> 27
+    2000 -> 55
 
-
+One might map this to `0..8`...
   
