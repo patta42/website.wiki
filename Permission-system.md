@@ -77,5 +77,15 @@ Very longish. But since we only need to know if a permission score is larger or 
     1000 -> 27
     2000 -> 55
 
-One might map this to `0..8`...
+One might map this to `0..8`:
+ - no permission: 0
+ - limited view permission: 1
+ - full view permission: 2
+ - limited edit permission: 3
+ - full edit permission: 4
+ - limited create permission: 5
+ - full create permission: 6
+ - limited delete permission: 7
+ - full delete permission: 8
+
   
