@@ -166,11 +166,28 @@ def on_instance_bound(self):
 
 This handles children of type `FieldPanel` special: If the corresponding `field_name` is listed in the `form`'s `exclude` meta property or are not listed in `form`'s `fields` meta property, they are removed from the list of children. I guess, this assumes that in the end, every field of a form is rendered by a `FieldPanel` and ensures that only the panels that contain fields that should be rendered are rendered.
 
-Next in the view, [rendering happens](https://github.com/wagtail/wagtail/blob/88bd3e2198c467efc45d63ff7ca2808e63586627/wagtail/admin/views/pages.py#L530) (here cut to the two elements of interest of Context :
+Next in the view, [rendering happens](https://github.com/wagtail/wagtail/blob/88bd3e2198c467efc45d63ff7ca2808e63586627/wagtail/admin/views/pages.py#L530) (here cut to the two elements of interest of Context):
 ```
 return render(request, 'wagtailadmin/pages/edit.html', {
         'edit_handler': edit_handler,
         'form': form,
     })
 ```
+In the [respective template](https://github.com/wagtail/wagtail/blob/stable/2.4.x/wagtail/admin/templates/wagtailadmin/pages/edit.html), this is the most interesting line:
+```
+{{ edit_handler.render_form_content }}
+```
+which calls [this method](https://github.com/wagtail/wagtail/blob/88bd3e2198c467efc45d63ff7ca2808e63586627/wagtail/admin/edit_handlers.py#L226):
+```
+def render_form_content(self):
+        """
+        Render this as an 'object', ensuring that all fields necessary for a valid form
+        submission are included
+        """
+        return mark_safe(self.render_as_object() + self.render_missing_fields())
+```
+Essentially, this calls the `render_as_object` method of the `edit_handler`, and after that renders fields that have not been rendered but are required (in `render_missing_fields`).
+
+In the end, this leads to fields rendered by their `edit_handler`s if the fields are listed in the `form`.
+
 
