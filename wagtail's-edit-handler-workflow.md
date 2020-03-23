@@ -119,3 +119,58 @@ The wagtail people (in one code comment) advise to use `base_form_class`es deriv
  - `widgets`
  - `formsets`
  - `exclude_formsets`
+
+Let's assume we have a `GET` request, we end up [here](https://github.com/wagtail/wagtail/blob/88bd3e2198c467efc45d63ff7ca2808e63586627/wagtail/admin/views/pages.py#L508) in the `view`:
+```
+form = form_class(instance=page, parent_page=parent)
+edit_handler = edit_handler.bind_to_instance(instance=page, form=form, request=request)
+```
+The first line initiates the `form` of class `form_class` as generated above, then the `bind_to_instance` method of the `edit_handler` is executed. This [method is](https://github.com/wagtail/wagtail/blob/88bd3e2198c467efc45d63ff7ca2808e63586627/wagtail/admin/edit_handlers.py#L138):
+```
+def bind_to_instance(self, instance=None, form=None, request=None):
+        new = self.bind_to_model(self.model)
+
+        if not instance:
+            raise ValueError("EditHandler did not receive an instance object")
+        new.instance = instance
+
+        if not form:
+            raise ValueError("EditHandler did not receive a form object")
+        new.form = form
+
+        if request is None:
+            raise ValueError("EditHandler did not receive a request object")
+        new.request = request
+
+        new.on_instance_bound()
+
+        return new
+```
+This methods clones the `edit_handler` again (in `bind_to_model`) and populates `instance`, `form` and `request` and call `on_instance_bound`. For a `TabbedInterface` (or anything derived from `BaseCompositeEditHandler`), this [methods is](https://github.com/wagtail/wagtail/blob/88bd3e2198c467efc45d63ff7ca2808e63586627/wagtail/admin/edit_handlers.py#L283):
+```
+def on_instance_bound(self):
+        children = []
+        for child in self.children:
+            if isinstance(child, FieldPanel):
+                if self.form._meta.exclude:
+                    if child.field_name in self.form._meta.exclude:
+                        continue
+                if self.form._meta.fields:
+                    if child.field_name not in self.form._meta.fields:
+                        continue
+            children.append(child.bind_to_instance(instance=self.instance,
+                                                   form=self.form,
+                                                   request=self.request))
+        self.children = children
+```
+
+This handles children of type `FieldPanel` special: If the corresponding `field_name` is listed in the `form`'s `exclude` meta property or are not listed in `form`'s `fields` meta property, they are removed from the list of children. I guess, this assumes that in the end, every field of a form is rendered by a `FieldPanel` and ensures that only the panels that contain fields that should be rendered are rendered.
+
+Next in the view, [rendering happens](https://github.com/wagtail/wagtail/blob/88bd3e2198c467efc45d63ff7ca2808e63586627/wagtail/admin/views/pages.py#L530) (here cut to the two elements of interest of Context :
+```
+return render(request, 'wagtailadmin/pages/edit.html', {
+        'edit_handler': edit_handler,
+        'form': form,
+    })
+```
+
