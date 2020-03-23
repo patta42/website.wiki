@@ -55,3 +55,67 @@ def on_model_bound(self):
         self.children = [child.bind_to_model(self.model)
                          for child in self.children]
 ```
+which essentially executes the `bind_to_model` method of the `edit_handler`'s children. The children have been set in the [constructor](https://github.com/wagtail/wagtail/blob/88bd3e2198c467efc45d63ff7ca2808e63586627/wagtail/admin/edit_handlers.py#L243).
+
+Up to here, every `edit_handler` now has a `model` property, if I understand this correctly.
+
+Next in the `view`, [this line](https://github.com/wagtail/wagtail/blob/88bd3e2198c467efc45d63ff7ca2808e63586627/wagtail/admin/views/pages.py#L334) follows:
+```
+    form_class = edit_handler.get_form_class()
+```
+
+The important lines of [`get_form_class`](https://github.com/wagtail/wagtail/blob/88bd3e2198c467efc45d63ff7ca2808e63586627/wagtail/admin/edit_handlers.py#L336) are:
+```
+        model_form_class = getattr(self.model, 'base_form_class',
+                                   WagtailAdminModelForm)
+        base_form_class = self.base_form_class or model_form_class
+
+        return get_form_for_model(
+            self.model,
+            form_class=base_form_class,
+            fields=self.required_fields(),
+            formsets=self.required_formsets(),
+            widgets=self.widget_overrides())
+```
+which just checks for a definition of a form class in the model (property `base_form_class`), or in the definition of the `edit_handler` (`self.base_form_class`) or uses `WagtailAdminModelForm` as fallback. It then returns the result of a call to [`get_form_for_model`](https://github.com/wagtail/wagtail/blob/88bd3e2198c467efc45d63ff7ca2808e63586627/wagtail/admin/edit_handlers.py#L34). This function is defined as:
+
+```
+def get_form_for_model(
+    model, form_class=WagtailAdminModelForm,
+    fields=None, exclude=None, formsets=None, exclude_formsets=None, widgets=None
+):
+
+    # django's modelform_factory with a bit of custom behaviour
+    attrs = {'model': model}
+    if fields is not None:
+        attrs['fields'] = fields
+    if exclude is not None:
+        attrs['exclude'] = exclude
+    if widgets is not None:
+        attrs['widgets'] = widgets
+    if formsets is not None:
+        attrs['formsets'] = formsets
+    if exclude_formsets is not None:
+        attrs['exclude_formsets'] = exclude_formsets
+
+    # Give this new form class a reasonable name.
+    class_name = model.__name__ + str('Form')
+    bases = (object,)
+    if hasattr(form_class, 'Meta'):
+        bases = (form_class.Meta,) + bases
+
+    form_class_attrs = {
+        'Meta': type(str('Meta'), bases, attrs)
+    }
+
+    metaclass = type(form_class)
+    return metaclass(class_name, (form_class,), form_class_attrs)
+```
+
+The wagtail people (in one code comment) advise to use `base_form_class`es derived from [`WagtailModelForm`](https://github.com/wagtail/wagtail/blob/36e777418f308fd6aa359e1c953afcf4ab041571/wagtail/admin/forms/models.py#L59) only. This, this procedure ensures that we end up with a form with the correct widgets and the properties (if set):
+ - `model`
+ - `fields`
+ - `exclude`
+ - `widgets`
+ - `formsets`
+ - `exclude_formsets`
