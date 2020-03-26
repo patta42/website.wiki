@@ -1,0 +1,3 @@
+Rendering the fields in a form should not be done with the `bound_field`s `as_widget` method. `as_widget` is beyond my control since I don't want to touch django's FormFields.
+
+Usually, `label` etc. are provided by the `EditHandler`, except for the cases where it is used to style the input (as for checkboxes and radios). The latter widgets should provide a `needs_label` property and the label is then passed to the `render` or `render_with_errors` method.
